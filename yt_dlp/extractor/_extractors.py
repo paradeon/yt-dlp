@@ -1900,6 +1900,10 @@ from .sohu import (
     SohuIE,
     SohuVIE,
 )
+from .sofatv import (
+    SofaTVIE,
+    SofaTVSeriesIE,
+)
 from .sonyliv import (
     SonyLIVIE,
     SonyLIVSeriesIE,
