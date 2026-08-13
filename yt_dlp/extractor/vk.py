@@ -18,6 +18,7 @@ from ..utils import (
     get_element_html_by_id,
     int_or_none,
     join_nonempty,
+    parse_duration,
     parse_qs,
     parse_resolution,
     str_or_none,
@@ -387,6 +388,10 @@ class VKIE(VKBaseIE):
             'url': 'https://vksport.vkvideo.ru/video-124096712_456240773',
             'only_matching': True,
         },
+        {
+            'url': 'https://vkvideo.ru/video-214045512_456247488?t=20m13s',
+            'only_matching': True,
+        },
     ]
 
     def _real_extract(self, url):
@@ -565,6 +570,7 @@ class VKIE(VKBaseIE):
             'id': video_id,
             'formats': formats,
             'subtitles': subtitles,
+            'start_time': parse_duration(traverse_obj(parse_qs(url), ('t', 0))),
             **traverse_obj(mv_data, {
                 'title': ('title', {str}, {unescapeHTML}),
                 'description': ('desc', {clean_html}, filter),
