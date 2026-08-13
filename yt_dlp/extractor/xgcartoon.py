@@ -88,9 +88,11 @@ class XgCartoonIE(InfoExtractor):
 
         webpage = self._download_webpage(fetch_url, video_id)
 
-        # The iframe src contains the CDN UUID: player.htm?vid={uuid}
+        # The player URL (containing the CDN UUID: player.htm?vid={uuid}) is injected
+        # into the iframe by JS from this hidden input's value, rather than being
+        # present in the iframe's src attribute directly
         player_url = self._search_regex(
-            r'iframe[^>]+src=["\']([^"\']*pframe\.[^"\']+player\.htm[^"\']*)["\']',
+            r'id=["\']content_video_url["\'][^>]+value=["\']([^"\']*pframe\.[^"\']+player\.htm[^"\']*)["\']',
             webpage, 'player URL')
         vid_uuid = self._search_regex(r'[?&]vid=([0-9a-f-]{36})', player_url, 'video UUID')
 
@@ -103,6 +105,9 @@ class XgCartoonIE(InfoExtractor):
         m3u8_url = f'https://{self._CDN_HOST}/{vid_uuid}/playlist.m3u8'
         formats, subtitles = self._extract_m3u8_formats_and_subtitles(
             m3u8_url, video_id, 'mp4', m3u8_id='hls')
+        # bzcdn.net CDN has connection issues with hlsnative; force ffmpeg
+        for f in formats:
+            f['protocol'] = 'm3u8'
 
         for cap in (info.get('captions') or []):
             code = cap.get('srclang')
@@ -166,20 +171,23 @@ class XgCartoonSeriesIE(InfoExtractor):
         current_season = None
         season_number = 0
 
-        # Match volume-title headers (season labels) and episode links in document order
+        # Match volume-title headers (season labels) and episode links in document order.
+        # Capture cartoon_id from each link because it may differ from the detail-page slug
+        # (e.g. the slug contains a disambiguation suffix not recognised by twxgct.com).
         token_re = re.compile(
             r'class="[^"]*\bvolume-title\b[^"]*"[^>]*>([^<]+)<'
-            r'|chapter_id=([A-Za-z0-9]+)" title="([^"]+)"')
+            r'|(?:cartoon_id=([^"&\s]+)(?:&amp;|&))?chapter_id=([A-Za-z0-9]+)" title="([^"]+)"')
         for m in token_re.finditer(webpage):
             if m.group(1) is not None:
                 current_season = m.group(1).strip()
                 season_number += 1
             else:
-                chapter_id, ep_title = m.group(2), m.group(3).strip()
+                link_cartoon_id, chapter_id, ep_title = m.group(2), m.group(3), m.group(4).strip()
+                ep_cartoon_id = link_cartoon_id or cartoon_id
                 if chapter_id in seen:
                     continue
                 seen.add(chapter_id)
-                ep_url = f'https://www.twxgct.com/video/{cartoon_id}/{chapter_id}.html'
+                ep_url = f'https://www.twxgct.com/video/{ep_cartoon_id}/{chapter_id}.html'
                 extra = {}
                 if current_season is not None:
                     extra['season'] = current_season
