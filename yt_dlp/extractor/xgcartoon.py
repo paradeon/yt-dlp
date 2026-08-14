@@ -88,13 +88,14 @@ class XgCartoonIE(InfoExtractor):
 
         webpage = self._download_webpage(fetch_url, video_id)
 
-        # The player URL (containing the CDN UUID: player.htm?vid={uuid}) is injected
-        # into the iframe by JS from this hidden input's value, rather than being
-        # present in the iframe's src attribute directly
-        player_url = self._search_regex(
-            r'id=["\']content_video_url["\'][^>]+value=["\']([^"\']*pframe\.[^"\']+player\.htm[^"\']*)["\']',
-            webpage, 'player URL')
-        vid_uuid = self._search_regex(r'[?&]vid=([0-9a-f-]{36})', player_url, 'video UUID')
+        # The site now serves an AMP page with no player URL embedded in the HTML;
+        # the player (containing the CDN UUID: player.htm?vid={uuid}) is fetched
+        # client-side via this JSON endpoint (see /xgct/js/chapter.min.js)
+        player_info = self._download_json(
+            f'https://www.twxgct.com/user/amp/content_pframe_url?chapter_id={video_id}&level=middle&expires=3600',
+            video_id, 'Downloading player URL')
+        player_url = traverse_obj(player_info, ('data', {str}))
+        vid_uuid = self._search_regex(r'[?&]vid=([0-9a-f-]{36})', player_url or '', 'video UUID')
 
         # Fetch metadata JSON served directly from the CDN (non-fatal: some videos
         # may have an accessible playlist but a missing or not-yet-uploaded info file)
