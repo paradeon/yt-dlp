@@ -97,9 +97,13 @@ class NnyySeriesIE(InfoExtractor):
                 seen.add(ep_slug)
                 episodes.append((ep_slug, ep_title))
 
-        # Exclude the 'other' slug (always empty); keep document order for non-numbered,
-        # sort ep\d+ slugs numerically
-        non_numbered = [(s, t) for s, t in episodes if s != 'other' and not re.match(r'^ep\d+$', s)]
+        # Exclude the 'other' slug (always empty) and combined-episode slugs like
+        # 'ep9_10', which duplicate already-listed individual episodes and have
+        # historically only pointed at dead/alternate sources; keep document order
+        # for non-numbered, sort ep\d+ slugs numerically
+        non_numbered = [
+            (s, t) for s, t in episodes
+            if s != 'other' and not re.match(r'^ep\d+(_\d+)?$', s)]
         numbered = sorted(
             [(s, t) for s, t in episodes if re.match(r'^ep\d+$', s)],
             key=lambda x: int(re.search(r'\d+', x[0]).group()))
