@@ -106,9 +106,6 @@ class XgCartoonIE(InfoExtractor):
         m3u8_url = f'https://{self._CDN_HOST}/{vid_uuid}/playlist.m3u8'
         formats, subtitles = self._extract_m3u8_formats_and_subtitles(
             m3u8_url, video_id, 'mp4', m3u8_id='hls')
-        # bzcdn.net CDN has connection issues with hlsnative; force ffmpeg
-        for f in formats:
-            f['protocol'] = 'm3u8'
 
         for cap in (info.get('captions') or []):
             code = cap.get('srclang')
