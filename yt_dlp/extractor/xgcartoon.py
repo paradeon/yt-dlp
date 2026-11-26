@@ -107,6 +107,36 @@ class XgCartoonIE(InfoExtractor):
         formats, subtitles = self._extract_m3u8_formats_and_subtitles(
             m3u8_url, video_id, 'mp4', m3u8_id='hls')
 
+        # The site's own asset database has been observed to map a chapter_id to a
+        # vid_uuid whose video_info.json title/length metadata is correct for that
+        # chapter, but whose actual HLS stream for one particular resolution is a
+        # completely different (and much longer) video while other resolutions of
+        # the same vid_uuid are unaffected. Cross-check each format's real stream
+        # duration against the declared metadata length and drop any format that's
+        # a gross mismatch, so a corrupted high-quality rendition doesn't get
+        # silently auto-selected as "best" over the unaffected lower-quality ones.
+        declared_duration = int_or_none(info.get('length'))
+        if formats and declared_duration:
+            verified_formats = []
+            for f in formats:
+                actual_duration = self._extract_m3u8_vod_duration(
+                    f['url'], video_id,
+                    note=f'Verifying {f.get("format_id")} stream duration',
+                    errnote=f'Could not verify {f.get("format_id")} stream duration')
+                if actual_duration and actual_duration > declared_duration * 1.5:
+                    self.report_warning(
+                        f'{f.get("format_id")} HLS duration ({actual_duration}s) is significantly '
+                        f'longer than this chapter\'s declared duration ({declared_duration}s); the '
+                        'site appears to have mapped this quality to the wrong video -- dropping it')
+                    continue
+                verified_formats.append(f)
+            if verified_formats:
+                formats = verified_formats
+            else:
+                self.report_warning(
+                    'All extracted formats failed stream-duration verification; '
+                    'the returned formats may not match the expected content')
+
         for cap in (info.get('captions') or []):
             code = cap.get('srclang')
             if not code:
