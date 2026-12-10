@@ -24,7 +24,8 @@ class Hanime1IE(InfoExtractor):
         webpage = self._download_webpage(url, video_id)
 
         formats = []
-        # <source src="..." type="video/mp4" size="720">
+        subtitles = {}
+        # <source src="..." type="video/mp4" size="720"> (older player markup)
         for m in re.finditer(r'<source\b[^>]+>', webpage):
             tag = m.group(0)
             src = self._search_regex(r'\bsrc=["\']([^"\']+)["\']', tag, 'src', default=None)
@@ -39,6 +40,18 @@ class Hanime1IE(InfoExtractor):
                 fmt['height'] = int(size)
                 fmt['format_id'] = f'{size}p'
             formats.append(fmt)
+
+        if not formats:
+            # Current player markup has no <source> tags; instead the URL (an HLS
+            # master playlist) is assigned to a JS variable and loaded via hls.js
+            source_url = self._search_regex(
+                r'(?:const|var|let)\s+source\s*=\s*(["\'])(?P<url>(?:https?:)?//.+?)\1',
+                webpage, 'source URL', default=None, group='url')
+            if source_url and '.m3u8' in source_url:
+                formats, subtitles = self._extract_m3u8_formats_and_subtitles(
+                    source_url, video_id, 'mp4', m3u8_id='hls', fatal=False)
+            elif source_url:
+                formats.append({'url': source_url, 'ext': 'mp4'})
 
         title = self._og_search_title(webpage, default=None) or self._html_search_regex(
             r'<h3[^>]+id=["\']shareBtn-title["\'][^>]*>([^<]+)<', webpage, 'title')
@@ -64,4 +77,5 @@ class Hanime1IE(InfoExtractor):
             'upload_date': upload_date,
             'view_count': view_count,
             'formats': formats,
+            'subtitles': subtitles,
         }
